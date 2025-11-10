@@ -1,0 +1,64 @@
+Agent Module Documentation Structure
+=====================================
+
+📦 /src/agent/
+│
+├── 📘 README.md (16 KB, 635 lines)
+│   ├── Overview
+│   ├── Core Concepts
+│   ├── API Reference Summary
+│   ├── Usage Examples
+│   ├── Best Practices
+│   └── Migration Guide
+│
+├── 📗 API.md (24 KB, 1,235 lines)
+│   ├── Types
+│   │   ├── Agent
+│   │   ├── AgentCallParameters
+│   │   ├── ToolLoopAgentSettings
+│   │   ├── Callbacks
+│   │   └── Type Utilities
+│   ├── Classes
+│   │   └── ToolLoopAgent
+│   └── Functions
+│       ├── createAgentUIStream
+│       ├── createAgentUIStreamResponse
+│       └── pipeAgentUIStreamToResponse
+│
+├── 📙 ARCHITECTURE.md (20 KB, 650 lines)
+│   ├── Module Structure
+│   ├── Core Components
+│   ├── Data Flow
+│   ├── Design Patterns
+│   ├── Extension Points
+│   └── Performance Considerations
+│
+├── 📕 EXAMPLES.md (28 KB, 1,039 lines)
+│   ├── Basic Examples
+│   ├── Tool Usage
+│   ├── Streaming
+│   ├── Callbacks & Monitoring
+│   ├── Structured Output
+│   ├── Advanced Patterns
+│   ├── Framework Integration
+│   │   ├── Next.js
+│   │   ├── Express
+│   │   └── React
+│   └── Real-World Use Cases
+│       ├── Customer Support
+│       ├── Data Analysis
+│       ├── Content Generation
+│       ├── Code Review
+│       └── Personal Assistant
+│
+├── 📑 DOCS_INDEX.md (12 KB, 307 lines)
+│   ├── Documentation Overview
+│   ├── Quick Navigation
+│   ├── Learning Paths
+│   ├── Common Topics Index
+│   └── API Quick Reference
+│
+└── 📄 DOCUMENTATION_SUMMARY.md (this overview)
+    └── Complete documentation package summary
+
+Total: 6 files, ~100 KB, 3,866+ lines
