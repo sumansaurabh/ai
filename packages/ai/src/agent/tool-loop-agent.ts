@@ -1,3 +1,46 @@
+/**
+ * @fileoverview Implementation of the ToolLoopAgent class.
+ *
+ * This module provides the standard implementation of an agent that executes tools
+ * in an iterative loop, enabling multi-step reasoning and autonomous task completion
+ * through interaction with language models and external tools.
+ *
+ * The ToolLoopAgent is the primary agent implementation in the AI SDK and handles:
+ * - Iterative LLM calls with tool execution
+ * - Automatic loop continuation based on tool calls
+ * - Stop conditions and step limits
+ * - Callbacks for monitoring agent progress
+ * - Custom call preparation and templating
+ *
+ * @module agent/tool-loop-agent
+ * @see {@link Agent} for the base interface
+ * @see {@link ToolLoopAgentSettings} for configuration options
+ *
+ * @example
+ * ```typescript
+ * import { ToolLoopAgent } from 'ai';
+ * import { openai } from '@ai-sdk/openai';
+ * import { z } from 'zod';
+ * import { tool } from 'ai';
+ *
+ * const agent = new ToolLoopAgent({
+ *   model: openai('gpt-4-turbo'),
+ *   instructions: 'You are a helpful assistant.',
+ *   tools: {
+ *     getWeather: tool({
+ *       description: 'Get current weather',
+ *       parameters: z.object({ city: z.string() }),
+ *       execute: async ({ city }) => ({ temp: 72, condition: 'sunny' })
+ *     })
+ *   }
+ * });
+ *
+ * const result = await agent.generate({
+ *   prompt: 'What is the weather in SF?'
+ * });
+ * ```
+ */
+
 import { generateText } from '../generate-text/generate-text';
 import { GenerateTextResult } from '../generate-text/generate-text-result';
 import { Output } from '../generate-text/output';
@@ -10,15 +53,62 @@ import { Agent, AgentCallParameters } from './agent';
 import { ToolLoopAgentSettings } from './tool-loop-agent-settings';
 
 /**
- * A tool loop agent is an agent that runs tools in a loop. In each step,
- * it calls the LLM, and if there are tool calls, it executes the tools
- * and calls the LLM again in a new step with the tool results.
+ * Standard agent implementation that executes tools in an iterative loop.
  *
- * The loop continues until:
- * - A finish reasoning other than tool-calls is returned, or
- * - A tool that is invoked does not have an execute function, or
- * - A tool call needs approval, or
- * - A stop condition is met (default stop condition is stepCountIs(20))
+ * A ToolLoopAgent orchestrates multi-step interactions between a language model and
+ * external tools. In each step, the agent:
+ * 1. Calls the LLM with the current conversation state
+ * 2. Executes any tool calls requested by the LLM
+ * 3. Adds tool results back to the conversation
+ * 4. Continues to the next step if needed
+ *
+ * The loop continues until one of these conditions is met:
+ * - The LLM returns a finish reason other than 'tool-calls'
+ * - A tool is invoked that doesn't have an execute function
+ * - A tool call requires user approval
+ * - A stop condition is satisfied (default: stepCountIs(20))
+ *
+ * @template CALL_OPTIONS - Custom options type for agent calls. Use `never` for no options.
+ * @template TOOLS - A ToolSet defining available tools. Defaults to empty object.
+ * @template OUTPUT - Output schema type for structured generation. Use `never` for no schema.
+ *
+ * @implements {Agent<CALL_OPTIONS, TOOLS, OUTPUT>}
+ *
+ * @example
+ * ```typescript
+ * // Basic usage with tools
+ * const agent = new ToolLoopAgent({
+ *   model: openai('gpt-4-turbo'),
+ *   tools: {
+ *     calculator: tool({
+ *       description: 'Perform calculations',
+ *       parameters: z.object({
+ *         expression: z.string()
+ *       }),
+ *       execute: async ({ expression }) => eval(expression)
+ *     })
+ *   }
+ * });
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // With custom stop condition and callbacks
+ * const agent = new ToolLoopAgent({
+ *   model: openai('gpt-4-turbo'),
+ *   tools: { /* ... */ },
+ *   stopWhen: stepCountIs(10),
+ *   onStepFinish: async (step) => {
+ *     console.log(`Step ${step.stepNumber} completed`);
+ *   },
+ *   onFinish: async (result) => {
+ *     console.log(`Agent finished after ${result.steps.length} steps`);
+ *   }
+ * });
+ * ```
+ *
+ * @see {@link ToolLoopAgentSettings} for all configuration options
+ * @see {@link Agent} for the base interface
  */
 export class ToolLoopAgent<
   CALL_OPTIONS = never,
@@ -30,6 +120,20 @@ export class ToolLoopAgent<
 
   private readonly settings: ToolLoopAgentSettings<CALL_OPTIONS, TOOLS, OUTPUT>;
 
+  /**
+   * Creates a new ToolLoopAgent instance.
+   *
+   * @param {ToolLoopAgentSettings<CALL_OPTIONS, TOOLS, OUTPUT>} settings - Configuration for the agent
+   *
+   * @example
+   * ```typescript
+   * const agent = new ToolLoopAgent({
+   *   model: openai('gpt-4-turbo'),
+   *   instructions: 'You are a helpful assistant',
+   *   tools: { /* ... */ }
+   * });
+   * ```
+   */
   constructor(settings: ToolLoopAgentSettings<CALL_OPTIONS, TOOLS, OUTPUT>) {
     this.settings = settings;
   }
@@ -48,6 +152,19 @@ export class ToolLoopAgent<
     return this.settings.tools as TOOLS;
   }
 
+  /**
+   * Prepares the call parameters by merging settings with call options.
+   *
+   * This internal method handles:
+   * - Merging base settings with call-specific options
+   * - Applying default stop condition if not provided
+   * - Invoking custom prepareCall hook if configured
+   * - Converting instructions to system prompt format
+   *
+   * @private
+   * @param {AgentCallParameters<CALL_OPTIONS>} options - The call parameters
+   * @returns {Promise} Prepared parameters for generateText or streamText
+   */
   private async prepareCall(
     options: AgentCallParameters<CALL_OPTIONS>,
   ): Promise<

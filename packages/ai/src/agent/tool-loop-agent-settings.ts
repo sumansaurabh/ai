@@ -1,3 +1,35 @@
+/**
+ * @fileoverview Configuration settings for ToolLoopAgent.
+ *
+ * This module defines the ToolLoopAgentSettings type, which specifies all configuration
+ * options available when creating a ToolLoopAgent. These settings control the agent's
+ * behavior, including model selection, tool configuration, stop conditions, callbacks,
+ * and various generation parameters.
+ *
+ * @module agent/tool-loop-agent-settings
+ * @see {@link ToolLoopAgent} for usage of these settings
+ *
+ * @example
+ * ```typescript
+ * import { ToolLoopAgentSettings } from 'ai';
+ * import { openai } from '@ai-sdk/openai';
+ *
+ * const settings: ToolLoopAgentSettings = {
+ *   model: openai('gpt-4-turbo'),
+ *   instructions: 'You are a helpful assistant',
+ *   tools: {
+ *     // Define tools here
+ *   },
+ *   maxOutputTokens: 1000,
+ *   temperature: 0.7,
+ *   stopWhen: stepCountIs(15),
+ *   onStepFinish: async (step) => {
+ *     console.log('Step completed:', step);
+ *   }
+ * };
+ * ```
+ */
+
 import {
   FlexibleSchema,
   MaybePromiseLike,
@@ -17,7 +49,73 @@ import { ToolLoopAgentOnFinishCallback } from './tool-loop-agent-on-finish-callb
 import { ToolLoopAgentOnStepFinishCallback } from './tool-loop-agent-on-step-finish-callback';
 
 /**
- * Configuration options for an agent.
+ * Configuration options for creating a ToolLoopAgent.
+ *
+ * This type extends CallSettings and includes all options needed to configure an agent's
+ * behavior, including the language model, tools, stop conditions, callbacks, and various
+ * generation parameters like temperature and token limits.
+ *
+ * @template CALL_OPTIONS - Custom options type that can be passed to agent calls. Use `never` for no options.
+ * @template TOOLS - A ToolSet defining the tools available to the agent. Defaults to empty object.
+ * @template OUTPUT - Output schema type for structured generation. Use `never` for no schema.
+ *
+ * @extends {CallSettings}
+ *
+ * @property {string} [id] - Optional unique identifier for the agent
+ * @property {string} [instructions] - System instructions that guide the agent's behavior
+ * @property {LanguageModel} model - The language model to use for generation (required)
+ * @property {TOOLS} [tools] - Tools that the agent can call during execution
+ * @property {ToolChoice<TOOLS>} [toolChoice] - Strategy for tool selection (default: 'auto')
+ * @property {StopCondition<TOOLS> | Array<StopCondition<TOOLS>>} [stopWhen] - Conditions to stop execution (default: stepCountIs(20))
+ * @property {TelemetrySettings} [experimental_telemetry] - Optional telemetry configuration
+ * @property {Array<keyof TOOLS>} [activeTools] - Subset of tools to make available
+ * @property {OUTPUT} [output] - Schema for structured output generation
+ * @property {PrepareStepFunction<TOOLS>} [prepareStep] - Hook to customize each step's settings
+ * @property {ToolCallRepairFunction<TOOLS>} [experimental_repairToolCall] - Function to repair failed tool call parsing
+ * @property {ToolLoopAgentOnStepFinishCallback<TOOLS>} [onStepFinish] - Callback after each step completes
+ * @property {ToolLoopAgentOnFinishCallback<TOOLS>} [onFinish] - Callback after all steps complete
+ * @property {ProviderOptions} [providerOptions] - Provider-specific options
+ * @property {unknown} [experimental_context] - Context passed to tool executions
+ * @property {FlexibleSchema<CALL_OPTIONS>} [callOptionsSchema] - Schema for validating call options
+ * @property {function} [prepareCall] - Hook to prepare or template the generation call
+ *
+ * @example
+ * ```typescript
+ * import { ToolLoopAgentSettings, stepCountIs } from 'ai';
+ * import { openai } from '@ai-sdk/openai';
+ * import { z } from 'zod';
+ *
+ * const settings: ToolLoopAgentSettings = {
+ *   model: openai('gpt-4-turbo'),
+ *   instructions: 'You are a research assistant.',
+ *   tools: {
+ *     search: tool({
+ *       description: 'Search the web',
+ *       parameters: z.object({ query: z.string() }),
+ *       execute: async ({ query }) => {
+ *         // Search implementation
+ *       }
+ *     })
+ *   },
+ *   maxOutputTokens: 2000,
+ *   temperature: 0.3,
+ *   stopWhen: [
+ *     stepCountIs(10),
+ *     (result) => result.text.includes('COMPLETE')
+ *   ],
+ *   onStepFinish: async (step) => {
+ *     console.log(`Step ${step.stepNumber}: ${step.text}`);
+ *   },
+ *   onFinish: async (result) => {
+ *     console.log(`Completed in ${result.steps.length} steps`);
+ *     console.log(`Total tokens used: ${result.totalUsage.totalTokens}`);
+ *   }
+ * };
+ * ```
+ *
+ * @see {@link ToolLoopAgent} for using these settings
+ * @see {@link CallSettings} for inherited options
+ * @see {@link StopCondition} for stop condition types
  */
 export type ToolLoopAgentSettings<
   CALL_OPTIONS = never,
