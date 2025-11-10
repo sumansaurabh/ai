@@ -113,6 +113,189 @@ describe('prepareResponsesTools', () => {
         ]
       `);
     });
+
+    it('should reject when both allowed and excluded domains are provided', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                allowedDomains: ['example.com'],
+                excludedDomains: ['spam.com'],
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow(
+        'Cannot use both allowedDomains and excludedDomains simultaneously',
+      );
+    });
+
+    it('should reject unsupported OpenAI placeholder: external_web_access', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                external_web_access: true,
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should reject unsupported OpenAI placeholder: search_context_size', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                search_context_size: 'high',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should reject unsupported OpenAI placeholder: user_location', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                user_location: 'US',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should accept exactly 5 allowed domains', async () => {
+      const result = await prepareResponsesTools({
+        tools: [
+          {
+            type: 'provider-defined',
+            id: 'xai.web_search',
+            name: 'web_search',
+            args: {
+              allowedDomains: ['a.com', 'b.com', 'c.com', 'd.com', 'e.com'],
+            },
+          },
+        ],
+      });
+
+      expect(result.tools).toMatchInlineSnapshot(`
+        [
+          {
+            "allowed_domains": [
+              "a.com",
+              "b.com",
+              "c.com",
+              "d.com",
+              "e.com",
+            ],
+            "enable_image_understanding": undefined,
+            "excluded_domains": undefined,
+            "type": "web_search",
+          },
+        ]
+      `);
+    });
+
+    it('should reject more than 5 allowed domains', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                allowedDomains: [
+                  'a.com',
+                  'b.com',
+                  'c.com',
+                  'd.com',
+                  'e.com',
+                  'f.com',
+                ],
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should accept exactly 5 excluded domains', async () => {
+      const result = await prepareResponsesTools({
+        tools: [
+          {
+            type: 'provider-defined',
+            id: 'xai.web_search',
+            name: 'web_search',
+            args: {
+              excludedDomains: ['a.com', 'b.com', 'c.com', 'd.com', 'e.com'],
+            },
+          },
+        ],
+      });
+
+      expect(result.tools).toMatchInlineSnapshot(`
+        [
+          {
+            "allowed_domains": undefined,
+            "enable_image_understanding": undefined,
+            "excluded_domains": [
+              "a.com",
+              "b.com",
+              "c.com",
+              "d.com",
+              "e.com",
+            ],
+            "type": "web_search",
+          },
+        ]
+      `);
+    });
+
+    it('should reject more than 5 excluded domains', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                excludedDomains: [
+                  'a.com',
+                  'b.com',
+                  'c.com',
+                  'd.com',
+                  'e.com',
+                  'f.com',
+                ],
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
   });
 
   describe('x_search', () => {
@@ -257,6 +440,23 @@ describe('prepareResponsesTools', () => {
         ]
       `);
     });
+
+    it('should reject unsupported OpenAI placeholder: container', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.code_execution',
+              name: 'code_execution',
+              args: {
+                container: 'custom-container',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
   });
 
   describe('view_image', () => {
@@ -290,6 +490,57 @@ describe('prepareResponsesTools', () => {
       });
 
       expect(result.tools).toEqual([{ type: 'view_x_video' }]);
+    });
+  });
+
+  describe('file_search', () => {
+    it('should prepare file_search tool', async () => {
+      const result = await prepareResponsesTools({
+        tools: [
+          {
+            type: 'provider-defined',
+            id: 'xai.file_search',
+            name: 'file_search',
+            args: {},
+          },
+        ],
+      });
+
+      expect(result.tools).toEqual([{ type: 'file_search' }]);
+    });
+
+    it('should reject unsupported OpenAI placeholder: filters', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.file_search',
+              name: 'file_search',
+              args: {
+                filters: { file_type: 'pdf' },
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should reject unsupported OpenAI placeholder: ranking_options', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.file_search',
+              name: 'file_search',
+              args: {
+                ranking_options: { ranker: 'auto' },
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
     });
   });
 

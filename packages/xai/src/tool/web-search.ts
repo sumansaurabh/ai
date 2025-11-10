@@ -7,11 +7,29 @@ import { z } from 'zod/v4';
 
 export const webSearchArgsSchema = lazySchema(() =>
   zodSchema(
-    z.object({
-      allowedDomains: z.array(z.string()).max(5).optional(),
-      excludedDomains: z.array(z.string()).max(5).optional(),
-      enableImageUnderstanding: z.boolean().optional(),
-    }),
+    z
+      .object({
+        allowedDomains: z.array(z.string()).max(5).optional(),
+        excludedDomains: z.array(z.string()).max(5).optional(),
+        enableImageUnderstanding: z.boolean().optional(),
+        // OpenAI-compatibility placeholders (rejected if set):
+        external_web_access: z.never().optional(),
+        search_context_size: z.never().optional(),
+        user_location: z.never().optional(),
+      })
+      .refine(
+        data =>
+          !(
+            data.allowedDomains &&
+            data.allowedDomains.length > 0 &&
+            data.excludedDomains &&
+            data.excludedDomains.length > 0
+          ),
+        {
+          message:
+            'Cannot use both allowedDomains and excludedDomains simultaneously',
+        },
+      ),
   ),
 );
 
