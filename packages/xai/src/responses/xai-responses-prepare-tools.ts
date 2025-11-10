@@ -4,6 +4,8 @@ import {
   UnsupportedFunctionalityError,
 } from '@ai-sdk/provider';
 import { validateTypes } from '@ai-sdk/provider-utils';
+import { codeExecutionArgsSchema } from '../tool/code-execution';
+import { fileSearchArgsSchema } from '../tool/file-search';
 import { webSearchArgsSchema } from '../tool/web-search';
 import { xSearchArgsSchema } from '../tool/x-search';
 import { XaiResponsesTool } from './xai-responses-api';
@@ -82,6 +84,11 @@ export async function prepareResponsesTools({
         }
 
         case 'xai.code_execution': {
+          await validateTypes({
+            value: tool.args,
+            schema: codeExecutionArgsSchema,
+          });
+
           xaiTools.push({
             type: 'code_interpreter',
           });
@@ -103,6 +110,11 @@ export async function prepareResponsesTools({
         }
 
         case 'xai.file_search': {
+          await validateTypes({
+            value: tool.args,
+            schema: fileSearchArgsSchema,
+          });
+
           xaiTools.push({
             type: 'file_search',
           });

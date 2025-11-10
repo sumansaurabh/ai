@@ -5,6 +5,7 @@ export { createXai, xai } from './xai-provider';
 export type { XaiProvider, XaiProviderSettings } from './xai-provider';
 export {
   codeExecution,
+  fileSearch,
   viewImage,
   viewXVideo,
   webSearch,

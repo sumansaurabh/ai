@@ -7,11 +7,38 @@ import { z } from 'zod/v4';
 
 export const webSearchArgsSchema = lazySchema(() =>
   zodSchema(
-    z.object({
-      allowedDomains: z.array(z.string()).max(5).optional(),
-      excludedDomains: z.array(z.string()).max(5).optional(),
-      enableImageUnderstanding: z.boolean().optional(),
-    }),
+    z
+      .object({
+        allowedDomains: z.array(z.string()).max(5).optional(),
+        excludedDomains: z.array(z.string()).max(5).optional(),
+        enableImageUnderstanding: z.boolean().optional(),
+      })
+      .strict()
+      .refine(
+        data => {
+          // Ensure allowedDomains and excludedDomains are not used together
+          return !(data.allowedDomains && data.excludedDomains);
+        },
+        {
+          message:
+            'allowedDomains and excludedDomains cannot be used together',
+        },
+      )
+      .refine(
+        data => {
+          // Reject unsupported OpenAI-compatibility placeholders
+          const unsupportedFields = [
+            'external_web_access',
+            'search_context_size',
+            'user_location',
+          ];
+          return !unsupportedFields.some(field => field in data);
+        },
+        {
+          message:
+            'Unsupported fields: external_web_access, search_context_size, and user_location are not supported',
+        },
+      ),
   ),
 );
 

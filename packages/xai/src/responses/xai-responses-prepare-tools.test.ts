@@ -113,6 +113,77 @@ describe('prepareResponsesTools', () => {
         ]
       `);
     });
+
+    it('should reject when both allowedDomains and excludedDomains are provided', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                allowedDomains: ['wikipedia.org'],
+                excludedDomains: ['spam.com'],
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow(
+        'allowedDomains and excludedDomains cannot be used together',
+      );
+    });
+
+    it('should reject unsupported external_web_access field', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                external_web_access: true,
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow('Unrecognized key');
+    });
+
+    it('should reject unsupported search_context_size field', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                search_context_size: 'medium',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow('Unrecognized key');
+    });
+
+    it('should reject unsupported user_location field', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                user_location: 'US',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow('Unrecognized key');
+    });
   });
 
   describe('x_search', () => {
@@ -257,6 +328,23 @@ describe('prepareResponsesTools', () => {
         ]
       `);
     });
+
+    it('should reject unsupported container field', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.code_execution',
+              name: 'code_execution',
+              args: {
+                container: 'python',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow('Unrecognized key');
+    });
   });
 
   describe('view_image', () => {
@@ -290,6 +378,57 @@ describe('prepareResponsesTools', () => {
       });
 
       expect(result.tools).toEqual([{ type: 'view_x_video' }]);
+    });
+  });
+
+  describe('file_search', () => {
+    it('should prepare file_search tool', async () => {
+      const result = await prepareResponsesTools({
+        tools: [
+          {
+            type: 'provider-defined',
+            id: 'xai.file_search',
+            name: 'file_search',
+            args: {},
+          },
+        ],
+      });
+
+      expect(result.tools).toEqual([{ type: 'file_search' }]);
+    });
+
+    it('should reject unsupported filters field', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.file_search',
+              name: 'file_search',
+              args: {
+                filters: { type: 'document' },
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow('Unrecognized key');
+    });
+
+    it('should reject unsupported ranking_options field', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.file_search',
+              name: 'file_search',
+              args: {
+                ranking_options: { score_threshold: 0.5 },
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow('Unrecognized key');
     });
   });
 
