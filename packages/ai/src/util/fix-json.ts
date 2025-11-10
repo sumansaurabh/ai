@@ -15,15 +15,36 @@ type State =
   | 'INSIDE_ARRAY_AFTER_VALUE'
   | 'INSIDE_ARRAY_AFTER_COMMA';
 
-// Implemented as a scanner with additional fixing
-// that performs a single linear time scan pass over the partial JSON.
-//
-// The states should ideally match relevant states from the JSON spec:
-// https://www.json.org/json-en.html
-//
-// Please note that invalid JSON is not considered/covered, because it
-// is assumed that the resulting JSON will be processed by a standard
-// JSON parser that will detect any invalid JSON.
+/**
+ * Repairs incomplete or malformed JSON strings by completing missing structures.
+ *
+ * This function processes streaming or partial JSON output from language models,
+ * automatically closing unclosed strings, objects, and arrays. It uses a state
+ * machine scanner that performs a single linear time pass over the input.
+ *
+ * Implemented as a scanner with additional fixing that performs a single linear
+ * time scan pass over the partial JSON. The states match relevant states from
+ * the JSON spec: https://www.json.org/json-en.html
+ *
+ * Note: Invalid JSON is not explicitly handled, as the repaired output is meant
+ * to be processed by a standard JSON parser that will detect any remaining issues.
+ *
+ * @param input - Partial or incomplete JSON string
+ * @returns A valid, complete JSON string with missing closures added
+ *
+ * Features:
+ * - Closes unclosed strings with missing quotes
+ * - Closes unclosed objects with missing braces
+ * - Closes unclosed arrays with missing brackets
+ * - Completes partial literals (true, false, null)
+ * - Handles nested structures correctly
+ *
+ * @example
+ * fixJson('{"name":"Alice","age":30'); // Returns: '{"name":"Alice","age":30}'
+ * fixJson('{"items":[1,2,3'); // Returns: '{"items":[1,2,3]}'
+ * fixJson('{"active":tr'); // Returns: '{"active":true}'
+ * fixJson('["a","b'); // Returns: '["a","b"]'
+ */
 export function fixJson(input: string): string {
   const stack: State[] = ['ROOT'];
   let lastValidIndex = -1;
