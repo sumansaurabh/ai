@@ -1,5 +1,14 @@
 import { convertBase64ToUint8Array } from '@ai-sdk/provider-utils';
 
+/**
+ * Known image format signatures for media type detection.
+ *
+ * Each signature contains a media type and the byte prefix (magic number)
+ * that identifies files of that type. The detection logic checks the first
+ * few bytes of a file against these signatures.
+ *
+ * Supported formats: GIF, PNG, JPEG, WebP, BMP, TIFF, AVIF, HEIC
+ */
 export const imageMediaTypeSignatures = [
   {
     mediaType: 'image/gif' as const,
@@ -56,6 +65,15 @@ export const imageMediaTypeSignatures = [
   },
 ] as const;
 
+/**
+ * Known audio format signatures for media type detection.
+ *
+ * Each signature contains a media type and the byte prefix (magic number)
+ * that identifies files of that type. Multiple MPEG signatures handle
+ * different MPEG layer and bitrate combinations.
+ *
+ * Supported formats: MPEG (MP3), WAV, OGG, FLAC, AAC, MP4, WebM
+ */
 export const audioMediaTypeSignatures = [
   {
     mediaType: 'audio/mpeg' as const,
@@ -120,6 +138,16 @@ export const audioMediaTypeSignatures = [
   },
 ] as const;
 
+/**
+ * Removes ID3 metadata tags from audio data.
+ *
+ * ID3 tags are metadata containers used primarily in MP3 files to store
+ * information like title, artist, and album. These tags appear at the
+ * beginning of the file and can interfere with format detection.
+ *
+ * @param data - The audio data as a Uint8Array or base64 string.
+ * @returns The data with ID3 tags removed.
+ */
 const stripID3 = (data: Uint8Array | string) => {
   const bytes =
     typeof data === 'string' ? convertBase64ToUint8Array(data) : data;
@@ -133,6 +161,15 @@ const stripID3 = (data: Uint8Array | string) => {
   return bytes.slice(id3Size + 10);
 };
 
+/**
+ * Strips ID3 tags from data if they are present.
+ *
+ * Checks for the ID3 tag marker ('ID3' or 'SUQz' in base64) at the start
+ * of the data, and removes the entire ID3 block if found.
+ *
+ * @param data - The data to process, as Uint8Array or base64 string.
+ * @returns The data with ID3 tags removed if present, otherwise unchanged.
+ */
 function stripID3TagsIfPresent(data: Uint8Array | string): Uint8Array | string {
   const hasId3 =
     (typeof data === 'string' && data.startsWith('SUQz')) ||
@@ -146,11 +183,42 @@ function stripID3TagsIfPresent(data: Uint8Array | string): Uint8Array | string {
 }
 
 /**
- * Detect the media IANA media type of a file using a list of signatures.
+ * Detects the IANA media type (MIME type) of a file by analyzing its byte signature.
  *
- * @param data - The file data.
- * @param signatures - The signatures to use for detection.
- * @returns The media type of the file.
+ * This function uses "magic number" detection - examining the first few bytes
+ * of a file to identify its format. This is more reliable than file extensions,
+ * which can be incorrect or missing.
+ *
+ * The detection process:
+ * 1. Strips ID3 tags from audio files (MP3 metadata)
+ * 2. Converts base64 data to bytes if needed
+ * 3. Compares the byte prefix against known signatures
+ * 4. Returns the first matching media type
+ *
+ * Supports both binary data (Uint8Array) and base64-encoded strings.
+ *
+ * @param data - The file data to analyze. Can be raw bytes or base64 string.
+ * @param signatures - The list of format signatures to check against.
+ *                     Use imageMediaTypeSignatures or audioMediaTypeSignatures.
+ * @returns The detected IANA media type (e.g., 'image/png', 'audio/mp3'),
+ *          or undefined if no signature matches.
+ *
+ * @example
+ * ```typescript
+ * // Detect image format
+ * const imageType = detectMediaType({
+ *   data: imageBytes,
+ *   signatures: imageMediaTypeSignatures
+ * });
+ * // Returns: 'image/png', 'image/jpeg', etc.
+ *
+ * // Detect audio format from base64
+ * const audioType = detectMediaType({
+ *   data: base64AudioData,
+ *   signatures: audioMediaTypeSignatures
+ * });
+ * // Returns: 'audio/mpeg', 'audio/wav', etc.
+ * ```
  */
 export function detectMediaType({
   data,

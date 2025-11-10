@@ -12,6 +12,53 @@ import { DynamicToolCall, TypedToolCall } from './tool-call';
 import { ToolCallRepairFunction } from './tool-call-repair-function';
 import { ToolSet } from './tool-set';
 
+/**
+ * Parses and validates a tool call from a language model response.
+ *
+ * This function handles the complex process of converting raw tool call data
+ * from a language model into a validated, type-safe tool call object:
+ *
+ * 1. Validates the tool exists in the provided tool set
+ * 2. Parses the JSON input (handles empty strings and malformed JSON)
+ * 3. Validates the input against the tool's schema
+ * 4. Attempts to repair invalid tool calls using the repair function (if provided)
+ * 5. Handles special cases like dynamic tools and provider-executed tools
+ *
+ * If parsing or validation fails and cannot be repaired, returns a tool call
+ * object marked as invalid rather than throwing, allowing the system to handle
+ * errors gracefully and provide feedback to the model.
+ *
+ * @param toolCall - The raw tool call from the language model.
+ * @param tools - The set of available tools with their schemas.
+ * @param repairToolCall - Optional function to repair invalid tool calls.
+ * @param system - The system message, used for repair context.
+ * @param messages - The conversation messages, used for repair context.
+ * @returns A promise resolving to a typed tool call object. If validation fails
+ *          and cannot be repaired, returns a tool call marked as invalid.
+ *
+ * @example
+ * ```typescript
+ * const toolCall = await parseToolCall({
+ *   toolCall: {
+ *     toolName: 'search',
+ *     toolCallId: '123',
+ *     input: '{"query": "AI SDK"}'
+ *   },
+ *   tools: {
+ *     search: {
+ *       inputSchema: z.object({ query: z.string() })
+ *     }
+ *   },
+ *   repairToolCall: undefined,
+ *   system: 'You are a helpful assistant',
+ *   messages: []
+ * });
+ *
+ * if (toolCall.invalid) {
+ *   console.error('Invalid tool call:', toolCall.error);
+ * }
+ * ```
+ */
 export async function parseToolCall<TOOLS extends ToolSet>({
   toolCall,
   tools,
@@ -95,6 +142,17 @@ export async function parseToolCall<TOOLS extends ToolSet>({
   }
 }
 
+/**
+ * Parses a dynamic tool call that was executed by the provider.
+ *
+ * Provider-executed tools are tools that the language model provider executes
+ * on their infrastructure (e.g., web search, code interpreter). This function
+ * validates that the tool call input is valid JSON.
+ *
+ * @param toolCall - The provider-executed tool call to parse.
+ * @returns A promise resolving to a dynamic tool call object.
+ * @throws {InvalidToolInputError} If the input is not valid JSON.
+ */
 async function parseProviderExecutedDynamicToolCall(
   toolCall: LanguageModelV3ToolCall,
 ): Promise<DynamicToolCall> {
@@ -122,6 +180,21 @@ async function parseProviderExecutedDynamicToolCall(
   };
 }
 
+/**
+ * Internal function to parse and validate a tool call against the tool set.
+ *
+ * This performs the core validation logic:
+ * 1. Checks if the tool exists in the tool set
+ * 2. Parses the JSON input (with special handling for empty strings)
+ * 3. Validates the input against the tool's schema
+ * 4. Returns a typed tool call object with proper metadata
+ *
+ * @param toolCall - The raw tool call to parse.
+ * @param tools - The tool set to validate against.
+ * @returns A promise resolving to a validated typed tool call.
+ * @throws {NoSuchToolError} If the tool doesn't exist in the tool set.
+ * @throws {InvalidToolInputError} If the input fails schema validation.
+ */
 async function doParseToolCall<TOOLS extends ToolSet>({
   toolCall,
   tools,

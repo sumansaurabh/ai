@@ -10,6 +10,47 @@ import { ToolSet } from './tool-set';
 import { TypedToolResult } from './tool-result';
 import { TypedToolError } from './tool-error';
 
+/**
+ * Executes a tool call from a language model with telemetry and error handling.
+ *
+ * This function handles the complete lifecycle of a tool execution:
+ * 1. Validates the tool exists and has an execute function
+ * 2. Records telemetry data for observability
+ * 3. Executes the tool with the provided input and options
+ * 4. Handles streaming preliminary results (if supported)
+ * 5. Returns the final result or error
+ *
+ * Tool execution is wrapped in OpenTelemetry spans for tracing and monitoring.
+ * Errors during execution are caught and returned as TypedToolError objects
+ * rather than being thrown, allowing graceful error handling in agents.
+ *
+ * @param toolCall - The tool call to execute, including the tool name, call ID, and input.
+ * @param tools - The set of available tools that can be executed.
+ * @param tracer - OpenTelemetry tracer for recording execution spans.
+ * @param telemetry - Telemetry settings for controlling what data is recorded.
+ * @param messages - The conversation messages leading up to this tool call.
+ * @param abortSignal - Signal to abort the tool execution if needed.
+ * @param experimental_context - Experimental context object passed to the tool.
+ * @param onPreliminaryToolResult - Optional callback for handling preliminary streaming results.
+ * @returns A promise resolving to the tool result, tool error, or undefined if the tool doesn't exist.
+ *
+ * @example
+ * ```typescript
+ * const result = await executeToolCall({
+ *   toolCall: { toolName: 'search', toolCallId: '123', input: { query: 'AI' } },
+ *   tools: { search: { execute: async (input) => ({ results: [...] }) } },
+ *   tracer,
+ *   telemetry,
+ *   messages: [],
+ *   abortSignal: undefined,
+ *   experimental_context: undefined
+ * });
+ *
+ * if (result?.type === 'tool-error') {
+ *   console.error('Tool execution failed:', result.error);
+ * }
+ * ```
+ */
 export async function executeToolCall<TOOLS extends ToolSet>({
   toolCall,
   tools,

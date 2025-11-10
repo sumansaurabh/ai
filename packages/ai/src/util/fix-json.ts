@@ -1,3 +1,9 @@
+/**
+ * Parser states for the JSON repair scanner.
+ *
+ * These states match the JSON specification's grammar:
+ * https://www.json.org/json-en.html
+ */
 type State =
   | 'ROOT'
   | 'FINISH'
@@ -15,20 +21,57 @@ type State =
   | 'INSIDE_ARRAY_AFTER_VALUE'
   | 'INSIDE_ARRAY_AFTER_COMMA';
 
-// Implemented as a scanner with additional fixing
-// that performs a single linear time scan pass over the partial JSON.
-//
-// The states should ideally match relevant states from the JSON spec:
-// https://www.json.org/json-en.html
-//
-// Please note that invalid JSON is not considered/covered, because it
-// is assumed that the resulting JSON will be processed by a standard
-// JSON parser that will detect any invalid JSON.
+/**
+ * Repairs incomplete or truncated JSON by completing partial structures.
+ *
+ * This function is designed to handle JSON that was cut off mid-stream,
+ * such as from streaming API responses or interrupted network transfers.
+ * It performs a single-pass scan and repairs common issues:
+ *
+ * - Unclosed strings: Adds closing quotes
+ * - Unclosed objects: Adds closing braces
+ * - Unclosed arrays: Adds closing brackets
+ * - Incomplete literals: Completes 'true', 'false', 'null'
+ * - Truncated numbers: Validates up to the truncation point
+ *
+ * The function assumes the input is well-formed up to the truncation point
+ * (not malformed JSON). The repaired JSON should be valid and parseable by
+ * standard JSON.parse().
+ *
+ * Implementation: State machine scanner that tracks the parser state at each
+ * character, then repairs any incomplete structures at the end.
+ *
+ * @param input - The potentially incomplete JSON string to repair.
+ * @returns A valid, complete JSON string.
+ *
+ * @example
+ * ```typescript
+ * // Unclosed string
+ * fixJson('{"name": "Jo');
+ * // Returns: '{"name": "Jo"}'
+ *
+ * // Unclosed object
+ * fixJson('{"user": {"id": 123');
+ * // Returns: '{"user": {"id": 123}}'
+ *
+ * // Incomplete array
+ * fixJson('[1, 2, 3');
+ * // Returns: '[1, 2, 3]'
+ *
+ * // Partial literal
+ * fixJson('{"active": tr');
+ * // Returns: '{"active": true}'
+ * ```
+ */
 export function fixJson(input: string): string {
   const stack: State[] = ['ROOT'];
   let lastValidIndex = -1;
   let literalStart: number | null = null;
 
+  /**
+   * Processes the start of a JSON value and transitions to the appropriate state.
+   * Handles strings, numbers, literals (true/false/null), objects, and arrays.
+   */
   function processValueStart(char: string, i: number, swapState: State) {
     {
       switch (char) {
@@ -93,6 +136,9 @@ export function fixJson(input: string): string {
     }
   }
 
+  /**
+   * Processes characters after an object value, handling commas and closing braces.
+   */
   function processAfterObjectValue(char: string, i: number) {
     switch (char) {
       case ',': {
@@ -108,6 +154,9 @@ export function fixJson(input: string): string {
     }
   }
 
+  /**
+   * Processes characters after an array value, handling commas and closing brackets.
+   */
   function processAfterArrayValue(char: string, i: number) {
     switch (char) {
       case ',': {

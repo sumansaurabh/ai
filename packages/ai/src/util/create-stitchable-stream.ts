@@ -1,10 +1,42 @@
 import { createResolvablePromise } from './create-resolvable-promise';
 
 /**
- * Creates a stitchable stream that can pipe one stream at a time.
+ * Creates a stitchable stream that sequentially concatenates multiple input streams.
+ *
+ * A stitchable stream allows you to dynamically add multiple ReadableStreams
+ * that will be processed one at a time in the order they're added. This is
+ * useful for scenarios like:
+ * - Streaming responses from multiple API calls sequentially
+ * - Concatenating streaming data from different sources
+ * - Building compound streams without buffering all data in memory
+ *
+ * The outer stream processes each inner stream completely before moving to
+ * the next one. If an inner stream errors, all streams are terminated.
  *
  * @template T - The type of values emitted by the streams.
- * @returns {Object} An object containing the stitchable stream and control methods.
+ * @returns An object containing:
+ *   - `stream`: The ReadableStream that outputs all stitched data
+ *   - `addStream`: Function to add a new inner stream to process
+ *   - `close`: Function to gracefully close after processing remaining streams
+ *   - `terminate`: Function to immediately close and cancel all streams
+ *
+ * @example
+ * ```typescript
+ * const { stream, addStream, close } = createStitchableStream<string>();
+ *
+ * // Add multiple streams to be processed sequentially
+ * addStream(firstApiResponse.body);
+ * addStream(secondApiResponse.body);
+ * addStream(thirdApiResponse.body);
+ *
+ * // Signal that no more streams will be added
+ * close();
+ *
+ * // Consume the stitched stream
+ * for await (const chunk of stream) {
+ *   console.log(chunk);
+ * }
+ * ```
  */
 export function createStitchableStream<T>(): {
   stream: ReadableStream<T>;
@@ -17,6 +49,10 @@ export function createStitchableStream<T>(): {
   let isClosed = false;
   let waitForNewStream = createResolvablePromise<void>();
 
+  /**
+   * Immediately terminates all streams and closes the outer stream.
+   * Cancels all pending inner stream readers.
+   */
   const terminate = () => {
     isClosed = true;
     waitForNewStream.resolve();
@@ -26,6 +62,10 @@ export function createStitchableStream<T>(): {
     controller?.close();
   };
 
+  /**
+   * Processes pull requests from the outer stream's consumer.
+   * Handles reading from inner streams sequentially and managing stream lifecycle.
+   */
   const processPull = async () => {
     // Case 1: Outer stream is closed and no more inner streams
     if (isClosed && innerStreamReaders.length === 0) {
@@ -81,6 +121,12 @@ export function createStitchableStream<T>(): {
         isClosed = true;
       },
     }),
+    /**
+     * Adds a new inner stream to be processed sequentially.
+     *
+     * @param innerStream - The ReadableStream to add to the processing queue.
+     * @throws {Error} If called after the outer stream has been closed.
+     */
     addStream: (innerStream: ReadableStream<T>) => {
       if (isClosed) {
         throw new Error('Cannot add inner stream: outer stream is closed');
