@@ -1,3 +1,43 @@
+/**
+ * @fileoverview
+ * Configuration settings and types for ToolLoopAgent.
+ *
+ * This module defines the comprehensive settings interface for configuring
+ * ToolLoopAgent instances, including model configuration, tool management,
+ * stop conditions, callbacks, and advanced features.
+ *
+ * @module tool-loop-agent-settings
+ *
+ * @example Basic configuration
+ * ```typescript
+ * const settings: ToolLoopAgentSettings = {
+ *   model: openai('gpt-4'),
+ *   instructions: 'You are a helpful assistant',
+ *   tools: { weatherTool, calculatorTool },
+ * };
+ * ```
+ *
+ * @example Advanced configuration
+ * ```typescript
+ * const settings: ToolLoopAgentSettings = {
+ *   model: openai('gpt-4'),
+ *   tools: myTools,
+ *   temperature: 0.7,
+ *   maxOutputTokens: 2000,
+ *   stopWhen: [stepCountIs(10), responseIncludesText('COMPLETE')],
+ *   onStepFinish: async (result) => {
+ *     await logStep(result);
+ *   },
+ *   onFinish: async (result) => {
+ *     await saveResults(result);
+ *   },
+ *   prepareStep: ({ toolCalls }) => ({
+ *     temperature: toolCalls.length > 0 ? 0.3 : 0.7,
+ *   }),
+ * };
+ * ```
+ */
+
 import {
   FlexibleSchema,
   MaybePromiseLike,
@@ -17,7 +57,40 @@ import { ToolLoopAgentOnFinishCallback } from './tool-loop-agent-on-finish-callb
 import { ToolLoopAgentOnStepFinishCallback } from './tool-loop-agent-on-step-finish-callback';
 
 /**
- * Configuration options for an agent.
+ * Configuration options for a ToolLoopAgent.
+ *
+ * This comprehensive settings interface allows you to configure every aspect
+ * of the agent's behavior, from the language model and tools to stop conditions,
+ * callbacks, and advanced features like structured output and step preparation.
+ *
+ * @typeParam CALL_OPTIONS - Custom options type for agent calls (use `never` if no options)
+ * @typeParam TOOLS - The set of tools available to the agent
+ * @typeParam OUTPUT - The structured output schema (use `never` if no structured output)
+ *
+ * @example Minimal configuration
+ * ```typescript
+ * const settings: ToolLoopAgentSettings = {
+ *   model: openai('gpt-4'),
+ *   tools: {},
+ * };
+ * ```
+ *
+ * @example Full-featured configuration
+ * ```typescript
+ * const settings: ToolLoopAgentSettings = {
+ *   id: 'research-agent-v1',
+ *   model: openai('gpt-4'),
+ *   instructions: 'You are a research assistant',
+ *   tools: { searchTool, readTool, saveTool },
+ *   toolChoice: 'auto',
+ *   temperature: 0.7,
+ *   maxOutputTokens: 4000,
+ *   stopWhen: stepCountIs(15),
+ *   onStepFinish: async (step) => console.log(`Step ${step.stepNumber}`),
+ *   onFinish: async (result) => console.log('Complete!'),
+ *   experimental_telemetry: { isEnabled: true },
+ * };
+ * ```
  */
 export type ToolLoopAgentSettings<
   CALL_OPTIONS = never,

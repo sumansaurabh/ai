@@ -1,9 +1,70 @@
+/**
+ * @fileoverview
+ * Core Agent interface and types for the AI SDK agent system.
+ *
+ * This module defines the fundamental contract that all agents must implement,
+ * providing a unified interface for generating and streaming AI responses with tool support.
+ *
+ * @module agent
+ *
+ * @example Basic agent usage
+ * ```typescript
+ * const agent = new ToolLoopAgent({
+ *   model: openai('gpt-4'),
+ *   tools: { weatherTool, calculatorTool },
+ * });
+ *
+ * // Generate a response
+ * const result = await agent.generate({
+ *   prompt: 'What is the weather like?'
+ * });
+ *
+ * // Stream a response
+ * const stream = await agent.stream({
+ *   messages: [{ role: 'user', content: 'Calculate 2+2' }]
+ * });
+ * ```
+ */
+
 import { ModelMessage } from '@ai-sdk/provider-utils';
 import { GenerateTextResult } from '../generate-text/generate-text-result';
 import { Output } from '../generate-text/output';
 import { StreamTextResult } from '../generate-text/stream-text-result';
 import { ToolSet } from '../generate-text/tool-set';
 
+/**
+ * Parameters for calling an agent's generate or stream methods.
+ *
+ * Supports either a text prompt or a list of messages, but not both.
+ * Optionally includes custom call options defined by the agent.
+ *
+ * @typeParam CALL_OPTIONS - Custom options type for the agent (use `never` if no options)
+ *
+ * @example Using a text prompt
+ * ```typescript
+ * agent.generate({ prompt: 'Hello, how are you?' });
+ * ```
+ *
+ * @example Using messages
+ * ```typescript
+ * agent.generate({
+ *   messages: [
+ *     { role: 'user', content: 'What is 2+2?' },
+ *     { role: 'assistant', content: '4' },
+ *     { role: 'user', content: 'What about 3+3?' }
+ *   ]
+ * });
+ * ```
+ *
+ * @example With custom options
+ * ```typescript
+ * type MyOptions = { temperature: number };
+ * agent.generate({
+ *   prompt: 'Hello',
+ *   options: { temperature: 0.7 }
+ * });
+ * ```
+ */
 export type AgentCallParameters<CALL_OPTIONS> = ([CALL_OPTIONS] extends [never]
   ? { options?: never }
   : { options: CALL_OPTIONS }) &
