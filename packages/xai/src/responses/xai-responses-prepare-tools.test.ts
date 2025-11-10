@@ -31,6 +31,77 @@ describe('prepareResponsesTools', () => {
       `);
     });
 
+    it('should reject when both allowedDomains and excludedDomains are provided', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                allowedDomains: ['example.com'],
+                excludedDomains: ['spam.com'],
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow(
+        'allowedDomains and excludedDomains cannot be used together',
+      );
+    });
+
+    it('should reject unsupported OpenAI placeholder: external_web_access', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                external_web_access: true,
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should reject unsupported OpenAI placeholder: search_context_size', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                search_context_size: 'medium',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should reject unsupported OpenAI placeholder: user_location', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.web_search',
+              name: 'web_search',
+              args: {
+                user_location: 'US',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
     it('should prepare web_search tool with allowed domains', async () => {
       const result = await prepareResponsesTools({
         tools: [
@@ -257,6 +328,23 @@ describe('prepareResponsesTools', () => {
         ]
       `);
     });
+
+    it('should reject unsupported OpenAI placeholder: container', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.code_execution',
+              name: 'code_execution',
+              args: {
+                container: 'python',
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
   });
 
   describe('view_image', () => {
@@ -290,6 +378,57 @@ describe('prepareResponsesTools', () => {
       });
 
       expect(result.tools).toEqual([{ type: 'view_x_video' }]);
+    });
+  });
+
+  describe('file_search', () => {
+    it('should prepare file_search tool', async () => {
+      const result = await prepareResponsesTools({
+        tools: [
+          {
+            type: 'provider-defined',
+            id: 'xai.file_search',
+            name: 'file_search',
+            args: {},
+          },
+        ],
+      });
+
+      expect(result.tools).toEqual([{ type: 'file_search' }]);
+    });
+
+    it('should reject unsupported OpenAI placeholder: filters', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.file_search',
+              name: 'file_search',
+              args: {
+                filters: { file_type: 'pdf' },
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
+    });
+
+    it('should reject unsupported OpenAI placeholder: ranking_options', async () => {
+      await expect(
+        prepareResponsesTools({
+          tools: [
+            {
+              type: 'provider-defined',
+              id: 'xai.file_search',
+              name: 'file_search',
+              args: {
+                ranking_options: { score_threshold: 0.5 },
+              },
+            },
+          ],
+        }),
+      ).rejects.toThrow();
     });
   });
 
