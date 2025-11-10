@@ -9,12 +9,39 @@ import { AsyncIterableStream } from '../util/async-iterable-stream';
 import { Agent } from './agent';
 
 /**
- * Runs the agent and stream the output as a UI message stream.
+ * Runs the agent and streams the output as a UI message stream.
  *
- * @param agent - The agent to run.
- * @param messages - The input UI messages.
+ * This function is useful for integrating agents with UI frameworks like React, Vue, or Svelte.
+ * It converts the agent's output into a stream of UI messages that can be easily consumed
+ * by frontend components.
  *
- * @returns The UI message stream.
+ * @template CALL_OPTIONS - The type of call-specific options
+ * @template TOOLS - The set of tools available to the agent
+ * @template OUTPUT - The type of structured output
+ * @template MESSAGE_METADATA - The type of metadata attached to messages
+ *
+ * @param agent - The agent to run
+ * @param messages - The input UI messages (will be validated and converted to model messages)
+ * @param options - Optional call-specific options to pass to the agent
+ * @param uiMessageStreamOptions - Additional options for the UI message stream
+ *
+ * @returns A promise that resolves to an async iterable stream of UI message chunks
+ *
+ * @example
+ * ```typescript
+ * import { createAgentUIStream } from 'ai';
+ *
+ * const stream = await createAgentUIStream({
+ *   agent: myAgent,
+ *   messages: [
+ *     { role: 'user', content: 'What is the weather?' }
+ *   ],
+ * });
+ *
+ * for await (const chunk of stream) {
+ *   console.log(chunk);
+ * }
+ * ```
  */
 export async function createAgentUIStream<
   CALL_OPTIONS = never,
